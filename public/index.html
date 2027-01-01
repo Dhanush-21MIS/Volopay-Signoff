@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignOff — Client Proposals</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="min-h-screen">
+  <!-- Minimal Top Bar -->
+  <header class="border-b border-[#e7e4dd] bg-[#faf9f6]">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
+      <a href="/" class="flex items-center gap-2.5 group">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#1a1918] text-xs font-semibold tracking-tight text-white">
+          S
+        </span>
+        <span class="text-[15px] font-semibold tracking-tight text-[#1a1918]">SignOff</span>
+      </a>
+
+      <div class="flex items-center gap-2.5">
+        <span id="dbBadge" class="hidden sm:inline-flex items-center gap-1.5 pr-2 text-xs text-[#8a857c]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#a8a29e]"></span>
+          Connecting...
+        </span>
+        <button id="openMcpBtn" class="btn-secondary">
+          Connect Claude
+        </button>
+        <button id="openNewBtn" class="btn-primary">
+          New proposal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+    <!-- Quiet Heading -->
+    <div class="mb-8 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+      <div>
+        <h1 class="font-serif-display text-4xl font-normal tracking-tight text-[#1a1918]">Proposals</h1>
+        <p class="mt-1 text-sm text-[#6b6860]">
+          Draft in Claude, refine pricing here, and send one clean link for client sign-off.
+        </p>
+      </div>
+    </div>
+
+    <!-- Editorial Ledger Summary Strip -->
+    <section class="mb-10 grid grid-cols-2 divide-y divide-[#e7e4dd] border-y border-[#e7e4dd] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <div class="py-5 sm:pr-6">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Open pipeline</p>
+        <p id="kpiTotalValue" class="num mt-1.5 text-2xl font-semibold tracking-tight text-[#1a1918]">₹0</p>
+        <p id="kpiCount" class="mt-0.5 text-xs text-[#8a857c]">0 proposals</p>
+      </div>
+      <div class="py-5 sm:px-6">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Approved</p>
+        <p id="kpiApprovedValue" class="num mt-1.5 text-2xl font-semibold tracking-tight text-[#1f4d3a]">₹0</p>
+        <p id="kpiApprovedCount" class="mt-0.5 text-xs text-[#8a857c]">0 signed off</p>
+      </div>
+      <div class="py-5 sm:px-6">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Awaiting reply</p>
+        <p id="kpiPublishedCount" class="num mt-1.5 text-2xl font-semibold tracking-tight text-[#1a1918]">0</p>
+        <p class="mt-0.5 text-xs text-[#8a857c]">Shared with client</p>
+      </div>
+      <div class="py-5 sm:pl-6">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Needs review</p>
+        <p id="kpiDraftCount" class="num mt-1.5 text-2xl font-semibold tracking-tight text-[#1a1918]">0</p>
+        <p class="mt-0.5 text-xs text-[#8a857c]">Drafts &amp; revisions</p>
+      </div>
+    </section>
+
+    <!-- Tabs & Search -->
+    <div class="mb-1 flex flex-col gap-3 border-b border-[#e7e4dd] sm:flex-row sm:items-end sm:justify-between">
+      <nav class="flex overflow-x-auto" id="statusFilters">
+        <button data-status="all" class="tab-btn active">All</button>
+        <button data-status="draft" class="tab-btn">Drafts</button>
+        <button data-status="published" class="tab-btn">Published</button>
+        <button data-status="approved" class="tab-btn">Approved</button>
+        <button data-status="changes_requested" class="tab-btn">Changes requested</button>
+      </nav>
+
+      <div class="pb-2 sm:w-56">
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search client or title..."
+          class="field !py-1.5 !text-xs !bg-transparent border-[#e7e4dd] focus:!bg-white"
+        />
+      </div>
+    </div>
+
+    <!-- Proposals Ledger -->
+    <div id="proposalsContainer" class="mt-1">
+      <div class="py-16 text-center text-sm text-[#8a857c]">Loading proposals…</div>
+    </div>
+
+    <!-- Quiet Footer -->
+    <footer class="mt-16 flex items-center justify-between border-t border-[#e7e4dd] pt-6 text-xs text-[#8a857c]">
+      <span>&copy; SignOff</span>
+      <span>Client proposals &amp; approvals</span>
+    </footer>
+  </main>
+
+  <!-- Connect Claude Modal -->
+  <div id="mcpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1a1918]/40 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-lg rounded-xl border border-[#e7e4dd] bg-white p-6 shadow-xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-[#1a1918]">Connect Claude via MCP</h2>
+          <p class="mt-1 text-xs text-[#6b6860]">Paste this endpoint into Claude so it can draft and update proposals directly here.</p>
+        </div>
+        <button id="closeMcpBtn" class="btn-ghost !px-2 !py-1 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="mt-5">
+        <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">MCP Server URL</label>
+        <div class="mt-1.5 flex gap-2">
+          <input id="mcpUrlInput" type="text" readonly class="field flex-1 bg-[#faf9f6] font-mono text-xs" />
+          <button id="copyMcpUrlBtn" class="btn-primary shrink-0">Copy URL</button>
+        </div>
+      </div>
+
+      <div class="mt-5 space-y-4 border-t border-[#e7e4dd] pt-4 text-xs text-[#5c5850]">
+        <div>
+          <p class="font-medium text-[#1a1918]">How to connect</p>
+          <p class="mt-0.5 leading-relaxed">
+            In Claude, open <strong>Settings &rarr; Connectors &rarr; Add custom connector</strong> and paste the URL above.
+          </p>
+        </div>
+        <div>
+          <p class="font-medium text-[#1a1918]">Example prompt</p>
+          <p class="mt-1.5 rounded-lg border border-[#e7e4dd] bg-[#faf9f6] p-3 text-[12px] leading-relaxed text-[#1a1918]">
+            “Create a proposal for BrightLabs for a 3-week onboarding redesign totaling ₹48,000 with 3 deliverables and a weekly schedule.”
+          </p>
+        </div>
+        <div>
+          <p class="font-medium text-[#1a1918]">Available tools</p>
+          <p class="mt-1 font-mono text-[11px] text-[#6b6860]">
+            create_proposal &middot; list_proposals &middot; get_proposal &middot; update_proposal
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Proposal Modal -->
+  <div id="newModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1a1918]/40 p-4 backdrop-blur-[2px]">
+    <form id="newProposalForm" class="w-full max-w-md rounded-xl border border-[#e7e4dd] bg-white p-6 shadow-xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-[#1a1918]">New proposal</h2>
+          <p class="mt-0.5 text-xs text-[#6b6860]">Start from a blank draft and edit details inside.</p>
+        </div>
+        <button type="button" id="closeNewBtn" class="btn-ghost !px-2 !py-1 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="mt-5 space-y-3.5">
+        <div>
+          <label class="text-xs font-medium text-[#1a1918]">Title</label>
+          <input name="title" required placeholder="e.g. Mobile App UX Audit" class="field mt-1" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#1a1918]">Client</label>
+          <input name="client_name" required placeholder="e.g. Acme Corp" class="field mt-1" />
+        </div>
+        <input type="hidden" name="currency" value="INR" />
+        <div>
+          <label class="text-xs font-medium text-[#1a1918]">Client email <span class="font-normal text-[#8a857c]">(optional)</span></label>
+          <input name="client_email" type="email" placeholder="alex@acme.com" class="field mt-1" />
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" id="cancelNewBtn" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Create draft</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    let allProposals = [];
+    let currentStatus = 'all';
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast toast-${type}`;
+      el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    // Show queued notification after returning from a completed task
+    (function showQueuedToast() {
+      try {
+        const raw = sessionStorage.getItem('signoff_toast');
+        if (!raw) return;
+        sessionStorage.removeItem('signoff_toast');
+        const { msg, type } = JSON.parse(raw);
+        if (msg) setTimeout(() => showToast(msg, type || 'success'), 80);
+      } catch {}
+    })();
+
+    function money(amount) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 2,
+      }).format(Number(amount) || 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    const STATUS_LABELS = {
+      draft: 'Draft',
+      published: 'Published',
+      approved: 'Approved',
+      changes_requested: 'Changes requested',
+    };
+
+    function updateKpis(proposals) {
+      const totalVal = proposals.reduce((s, p) => s + (Number(p.total) || 0), 0);
+      const approved = proposals.filter((p) => p.status === 'approved');
+      const approvedVal = approved.reduce((s, p) => s + (Number(p.total) || 0), 0);
+      const published = proposals.filter((p) => p.status === 'published');
+      const draftsOrChanges = proposals.filter(
+        (p) => p.status === 'draft' || p.status === 'changes_requested'
+      );
+
+      document.getElementById('kpiTotalValue').textContent = money(totalVal, 'USD');
+      document.getElementById('kpiCount').textContent = `${proposals.length} proposal${proposals.length === 1 ? '' : 's'}`;
+      document.getElementById('kpiApprovedValue').textContent = money(approvedVal, 'USD');
+      document.getElementById('kpiApprovedCount').textContent = `${approved.length} signed off`;
+      document.getElementById('kpiPublishedCount').textContent = published.length;
+      document.getElementById('kpiDraftCount').textContent = draftsOrChanges.length;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = allProposals.filter((p) => {
+        if (currentStatus !== 'all' && p.status !== currentStatus) return false;
+        if (!q) return true;
+        return (
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.client_name || '').toLowerCase().includes(q) ||
+          (p.client_email || '').toLowerCase().includes(q)
+        );
+      });
+
+      const container = document.getElementById('proposalsContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-16 text-center">
+            <p class="text-sm font-medium text-[#1a1918]">No proposals here yet</p>
+            <p class="mt-1 text-xs text-[#8a857c]">Create a blank draft or ask Claude to send one over via MCP.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[#e7e4dd] text-left text-sm">
+            <thead>
+              <tr class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">
+                <th class="py-3 pr-4">Proposal</th>
+                <th class="py-3 px-4">Client</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Amount</th>
+                <th class="py-3 px-4 text-center hidden sm:table-cell">Views</th>
+                <th class="py-3 pl-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#ece9e2]">
+              ${filtered
+                .map((p) => {
+                  const statusLabel = STATUS_LABELS[p.status] || p.status;
+                  const publicUrl = `${window.location.origin}/p/${p.slug}`;
+                  return `
+                  <tr class="group hover:bg-[#f5f3ee]/70 transition-colors">
+                    <td class="py-4 pr-4">
+                      <a href="/proposals/${p.id}" class="font-medium text-[#1a1918] group-hover:text-[#1f4d3a]">
+                        ${escapeHtml(p.title)}
+                      </a>
+                      <p class="mt-0.5 text-xs text-[#8a857c]">
+                        ${p.line_items?.length || 0} item${(p.line_items?.length || 0) === 1 ? '' : 's'}${p.approved_by && p.status === 'approved' ? ` &middot; Signed by ${escapeHtml(p.approved_by)}` : ''}
+                      </p>
+                    </td>
+                    <td class="py-4 px-4">
+                      <div class="text-[#1a1918]">${escapeHtml(p.client_name)}</div>
+                      <div class="text-xs text-[#8a857c]">${escapeHtml(p.client_email || '—')}</div>
+                    </td>
+                    <td class="py-4 px-4">
+                      <span class="status-badge status-${p.status}">${statusLabel}</span>
+                    </td>
+                    <td class="num py-4 px-4 text-right font-medium text-[#1a1918]">
+                      ${money(p.total, p.currency)}
+                    </td>
+                    <td class="num py-4 px-4 text-center text-xs text-[#8a857c] hidden sm:table-cell">
+                      ${p.view_count || 0}
+                    </td>
+                    <td class="py-4 pl-4 text-right whitespace-nowrap">
+                      <a href="/proposals/${p.id}" class="btn-ghost !py-1 !px-2">Edit</a>
+                      <button onclick="copyLink('${publicUrl}')" class="btn-ghost !py-1 !px-2">Copy link</button>
+                      <a href="/p/${p.slug}" target="_blank" class="btn-ghost !py-1 !px-2 !text-[#1f4d3a]">Open &nearr;</a>
+                    </td>
+                  </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function copyLink(url) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => showToast('Client link copied to clipboard'))
+        .catch(() => showToast('Could not copy link', 'error'));
+    }
+
+    async function loadProposals() {
+      try {
+        const res = await fetch('/api/proposals');
+        const data = await res.json();
+        allProposals = data.proposals || [];
+        updateKpis(allProposals);
+        renderTable();
+
+        const dbBadge = document.getElementById('dbBadge');
+        if (data.database === 'supabase') {
+          dbBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#16a34a]"></span> Supabase`;
+        } else {
+          dbBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#d97706]"></span> Local mode`;
+        }
+      } catch (err) {
+        document.getElementById('proposalsContainer').innerHTML =
+          `<div class="py-12 text-center text-sm text-rose-700">Could not load proposals: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentStatus = btn.dataset.status;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderTable();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', renderTable);
+
+    const mcpModal = document.getElementById('mcpModal');
+    const mcpUrl = `${window.location.origin}/api/mcp`;
+    document.getElementById('mcpUrlInput').value = mcpUrl;
+    document.getElementById('openMcpBtn').addEventListener('click', () => {
+      mcpModal.classList.remove('hidden');
+      mcpModal.classList.add('flex');
+    });
+    document.getElementById('closeMcpBtn').addEventListener('click', () => {
+      mcpModal.classList.add('hidden');
+      mcpModal.classList.remove('flex');
+    });
+    document.getElementById('copyMcpUrlBtn').addEventListener('click', () => {
+      navigator.clipboard
+        .writeText(mcpUrl)
+        .then(() => showToast('Connector URL copied to clipboard'))
+        .catch(() => showToast('Could not copy URL', 'error'));
+    });
+
+    const newModal = document.getElementById('newModal');
+    const closeNew = () => {
+      newModal.classList.add('hidden');
+      newModal.classList.remove('flex');
+    };
+    document.getElementById('openNewBtn').addEventListener('click', () => {
+      newModal.classList.remove('hidden');
+      newModal.classList.add('flex');
+    });
+    document.getElementById('closeNewBtn').addEventListener('click', closeNew);
+    document.getElementById('cancelNewBtn').addEventListener('click', closeNew);
+
+    document.getElementById('newProposalForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const origText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating…';
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: fd.get('title'),
+            client_name: fd.get('client_name'),
+            client_email: fd.get('client_email'),
+            currency: fd.get('currency'),
+            summary: '',
+            timeline: '',
+            line_items: [{ label: 'Project Deliverable', description: '', qty: 1, unit_price: 1000 }],
+          }),
+        });
+        if (res.ok) {
+          const created = await res.json();
+          sessionStorage.setItem('signoff_toast', JSON.stringify({ msg: 'Draft created — ready to edit', type: 'success' }));
+          window.location.href = `/proposals/${created.id}`;
+        } else {
+          showToast('Could not create proposal', 'error');
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
+      } catch {
+        showToast('Network error — please try again', 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = origText;
+      }
+    });
+
+    loadProposals();
+  </script>
+</body>
+</html>

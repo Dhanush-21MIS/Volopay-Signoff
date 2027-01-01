@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Proposal — SignOff</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="min-h-screen pb-20">
+  <!-- Calm Sticky Bar -->
+  <header class="sticky top-0 z-20 border-b border-[#e7e4dd] bg-[#faf9f6]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
+      <div class="flex items-center gap-4">
+        <a href="/" class="btn-ghost !px-2 !py-1 text-xs">&larr; Proposals</a>
+        <div class="h-4 w-px bg-[#e7e4dd]"></div>
+        <span id="statusBadge" class="status-badge status-draft">Loading…</span>
+        <span id="viewsText" class="hidden sm:inline text-xs text-[#8a857c]"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="copyLinkBtn" class="btn-ghost">Copy link</button>
+        <a id="previewLink" href="#" target="_blank" class="btn-secondary">Preview &nearr;</a>
+        <button id="saveDraftBtn" class="btn-secondary">Save</button>
+        <button id="publishBtn" class="btn-primary">Publish</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+    <div id="decisionBanner" class="mb-6 hidden rounded-xl border p-4"></div>
+
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      <!-- Editable Document Sheet -->
+      <div class="lg:col-span-2">
+        <div class="rounded-xl border border-[#e7e4dd] bg-white p-6 sm:p-10">
+          <!-- Title & Client -->
+          <div class="border-b border-[#ece9e2] pb-6">
+            <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Proposal title</label>
+            <input
+              id="title"
+              type="text"
+              placeholder="Untitled proposal"
+              class="font-serif-display mt-1 w-full border-0 bg-transparent p-0 text-4xl text-[#1a1918] placeholder:text-[#c7c2b8] focus:outline-none focus:ring-0"
+            />
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Prepared for</label>
+                <input id="client_name" type="text" placeholder="Client name" class="field mt-1" />
+              </div>
+              <div>
+                <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Client email</label>
+                <input id="client_email" type="email" placeholder="name@client.com" class="field mt-1" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary -->
+          <div class="border-b border-[#ece9e2] py-6">
+            <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Summary</label>
+            <textarea
+              id="summary"
+              rows="4"
+              class="field mt-2 leading-relaxed"
+              placeholder="Describe the goal, approach, and what success looks like…"
+            ></textarea>
+          </div>
+
+          <!-- Line Items -->
+          <div class="border-b border-[#ece9e2] py-6">
+            <div class="flex items-baseline justify-between">
+              <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Scope &amp; pricing</label>
+              <button id="addItemBtn" type="button" class="text-xs font-medium text-[#1f4d3a] hover:underline">
+                + Add item
+              </button>
+            </div>
+            <div id="itemsContainer" class="mt-3 divide-y divide-[#ece9e2] rounded-lg border border-[#e7e4dd]"></div>
+          </div>
+
+          <!-- Timeline & Terms -->
+          <div class="space-y-5 pt-6">
+            <div>
+              <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Timeline <span class="normal-case font-normal text-[#a39e93]">(one milestone per line)</span></label>
+              <textarea id="timeline" rows="4" class="field mt-2 leading-relaxed" placeholder="Week 1: Discovery&#10;Week 2: Design &amp; review"></textarea>
+            </div>
+            <div>
+              <label class="text-[11px] font-medium uppercase tracking-wider text-[#8a857c]">Terms &amp; notes</label>
+              <textarea id="notes" rows="3" class="field mt-2 leading-relaxed" placeholder="Payment schedule, revisions, validity…"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet Right Rail -->
+      <aside class="space-y-6">
+        <div class="rounded-xl border border-[#e7e4dd] bg-white p-5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8a857c]">Totals</h2>
+          <div class="mt-4 space-y-2 text-sm">
+            <div class="flex justify-between text-[#5c5850]">
+              <span>Subtotal</span>
+              <span id="subtotalText" class="num">₹0.00</span>
+            </div>
+            <div class="flex justify-between text-[#5c5850]">
+              <span>Tax</span>
+              <span id="taxText" class="num">₹0.00</span>
+            </div>
+            <div class="flex justify-between border-t border-[#ece9e2] pt-3 text-base font-semibold text-[#1a1918]">
+              <span>Total</span>
+              <span id="totalText" class="num">₹0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[#e7e4dd] bg-white p-5 space-y-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8a857c]">Document settings</h2>
+          <div>
+            <label class="text-xs text-[#5c5850]">Sender / studio name</label>
+            <input id="company_name" type="text" class="field mt-1" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-[#5c5850]">Currency</label>
+              <input id="currency" type="text" value="INR" readonly class="field mt-1 bg-[#faf9f6] text-[#5c5850]" />
+            </div>
+            <div>
+              <label class="text-xs text-[#5c5850]">Tax %</label>
+              <input id="tax_rate" type="number" min="0" max="100" step="0.5" class="field mt-1 num" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-[#5c5850]">Valid until</label>
+            <input id="valid_until" type="date" class="field mt-1" />
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[#e7e4dd] bg-white p-5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8a857c]">Share link</h2>
+          <p id="publicUrlDisplay" class="mt-2 break-all rounded-md border border-[#ece9e2] bg-[#faf9f6] p-2 font-mono text-[11px] text-[#5c5850]"></p>
+          <button id="deleteBtn" class="mt-4 text-xs font-medium text-[#991b1b] hover:underline">
+            Delete proposal
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    const proposalId = window.location.pathname.split('/').pop();
+    let currentProposal = null;
+    let lineItems = [];
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast toast-${type}`;
+      el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function redirectHomeWithToast(msg, type = 'success') {
+      try {
+        sessionStorage.setItem('signoff_toast', JSON.stringify({ msg, type }));
+      } catch {}
+      window.location.href = '/';
+    }
+
+    // Show queued notification (e.g. after creating a draft)
+    (function showQueuedToast() {
+      try {
+        const raw = sessionStorage.getItem('signoff_toast');
+        if (!raw) return;
+        sessionStorage.removeItem('signoff_toast');
+        const { msg, type } = JSON.parse(raw);
+        if (msg) setTimeout(() => showToast(msg, type || 'success'), 80);
+      } catch {}
+    })();
+
+    const STATUS_LABELS = {
+      draft: 'Draft',
+      published: 'Published',
+      approved: 'Approved',
+      changes_requested: 'Changes requested',
+    };
+
+    function money(amount) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 2,
+      }).format(Number(amount) || 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function recalcTotals() {
+      const subtotal = lineItems.reduce(
+        (sum, item) => sum + (Number(item.qty) || 0) * (Number(item.unit_price) || 0),
+        0
+      );
+      const taxRate = Number(document.getElementById('tax_rate').value) || 0;
+      const tax = subtotal * (taxRate / 100);
+      const total = subtotal + tax;
+      document.getElementById('subtotalText').textContent = money(subtotal);
+      document.getElementById('taxText').textContent = money(tax);
+      document.getElementById('totalText').textContent = money(total);
+    }
+
+    function renderItems() {
+      const container = document.getElementById('itemsContainer');
+      if (lineItems.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-[#8a857c]">No deliverables yet. Click “+ Add item” above.</div>`;
+        recalcTotals();
+        return;
+      }
+
+      container.innerHTML = lineItems
+        .map(
+          (item, i) => `
+          <div class="p-4 bg-white">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div class="flex-1 space-y-1.5">
+                <input
+                  data-idx="${i}" data-field="label"
+                  value="${escapeHtml(item.label)}"
+                  placeholder="Deliverable name"
+                  class="item-input w-full border-0 bg-transparent p-0 text-sm font-medium text-[#1a1918] placeholder:text-[#b5b0a6] focus:outline-none"
+                />
+                <input
+                  data-idx="${i}" data-field="description"
+                  value="${escapeHtml(item.description || '')}"
+                  placeholder="Brief description of what’s included"
+                  class="item-input w-full border-0 bg-transparent p-0 text-xs text-[#6b6860] placeholder:text-[#c7c2b8] focus:outline-none"
+                />
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="w-16">
+                  <label class="block text-[10px] uppercase tracking-wide text-[#a39e93]">Qty</label>
+                  <input
+                    data-idx="${i}" data-field="qty" type="number" min="0" step="0.5"
+                    value="${item.qty}"
+                    class="item-input field num !py-1 !px-2 !text-xs mt-0.5"
+                  />
+                </div>
+                <div class="w-24">
+                  <label class="block text-[10px] uppercase tracking-wide text-[#a39e93]">Rate</label>
+                  <input
+                    data-idx="${i}" data-field="unit_price" type="number" min="0" step="1"
+                    value="${item.unit_price}"
+                    class="item-input field num !py-1 !px-2 !text-xs mt-0.5"
+                  />
+                </div>
+                <button type="button" onclick="removeItem(${i})" class="mt-4 rounded p-1 text-[#a39e93] hover:text-[#991b1b]" title="Remove">
+                  &times;
+                </button>
+              </div>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      document.querySelectorAll('.item-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const field = e.target.dataset.field;
+          if (field === 'qty' || field === 'unit_price') {
+            lineItems[idx][field] = Number(e.target.value) || 0;
+          } else {
+            lineItems[idx][field] = e.target.value;
+          }
+          recalcTotals();
+        });
+      });
+
+      recalcTotals();
+    }
+
+    function removeItem(idx) {
+      lineItems.splice(idx, 1);
+      renderItems();
+      showToast('Deliverable removed — click Save to keep changes', 'info');
+    }
+
+    function renderBanner(p) {
+      const banner = document.getElementById('decisionBanner');
+      if (p.status === 'approved') {
+        banner.className = 'mb-6 rounded-xl border border-[#b8d8c8] bg-[#eef4f1] p-4 text-sm text-[#164e36]';
+        banner.innerHTML = `
+          <div class="font-medium">Approved by ${escapeHtml(p.approved_by || p.client_name)}</div>
+          <div class="mt-0.5 text-xs text-[#2d624a]">
+            ${p.approved_email ? escapeHtml(p.approved_email) + ' &middot; ' : ''}${p.approved_at ? new Date(p.approved_at).toLocaleString() : ''}
+          </div>
+          ${p.client_note ? `<p class="mt-2 text-xs italic text-[#164e36]">“${escapeHtml(p.client_note)}”</p>` : ''}
+        `;
+        banner.classList.remove('hidden');
+      } else if (p.status === 'changes_requested') {
+        banner.className = 'mb-6 rounded-xl border border-[#ebd3a7] bg-[#fdf8ef] p-4 text-sm text-[#92400e]';
+        banner.innerHTML = `
+          <div class="font-medium">Changes requested by ${escapeHtml(p.approved_by || p.client_name)}</div>
+          ${p.client_note ? `<p class="mt-1.5 text-xs italic">“${escapeHtml(p.client_note)}”</p>` : ''}
+        `;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function hydrate(p) {
+      currentProposal = p;
+      document.title = `${p.title} — SignOff`;
+      document.getElementById('title').value = p.title || '';
+      document.getElementById('client_name').value = p.client_name || '';
+      document.getElementById('client_email').value = p.client_email || '';
+      document.getElementById('company_name').value = p.company_name || 'SignOff Studio';
+      document.getElementById('summary').value = p.summary || '';
+      document.getElementById('timeline').value = p.timeline || '';
+      document.getElementById('notes').value = p.notes || '';
+      document.getElementById('currency').value = 'INR';
+      document.getElementById('tax_rate').value = p.tax_rate ?? 0;
+      document.getElementById('valid_until').value = p.valid_until || '';
+
+      const badge = document.getElementById('statusBadge');
+      badge.className = `status-badge status-${p.status}`;
+      badge.textContent = STATUS_LABELS[p.status] || p.status;
+      document.getElementById('viewsText').textContent = `${p.view_count || 0} view${(p.view_count || 0) === 1 ? '' : 's'}`;
+
+      const publicUrl = `${window.location.origin}/p/${p.slug}`;
+      document.getElementById('publicUrlDisplay').textContent = publicUrl;
+      document.getElementById('previewLink').href = `/p/${p.slug}?preview=1`;
+
+      lineItems = (p.line_items || []).map((li) => ({
+        label: li.label,
+        description: li.description || '',
+        qty: Number(li.qty) || 1,
+        unit_price: Number(li.unit_price) || 0,
+      }));
+      renderItems();
+      renderBanner(p);
+    }
+
+    async function save(statusOverride) {
+      const saveBtn = document.getElementById('saveDraftBtn');
+      const publishBtn = document.getElementById('publishBtn');
+      const activeBtn = statusOverride === 'published' ? publishBtn : saveBtn;
+      const origText = activeBtn.textContent;
+      saveBtn.disabled = true;
+      publishBtn.disabled = true;
+      activeBtn.textContent = statusOverride === 'published' ? 'Publishing…' : 'Saving…';
+
+      const payload = {
+        title: document.getElementById('title').value,
+        client_name: document.getElementById('client_name').value,
+        client_email: document.getElementById('client_email').value,
+        company_name: document.getElementById('company_name').value,
+        summary: document.getElementById('summary').value,
+        timeline: document.getElementById('timeline').value,
+        notes: document.getElementById('notes').value,
+        currency: document.getElementById('currency').value,
+        tax_rate: Number(document.getElementById('tax_rate').value) || 0,
+        valid_until: document.getElementById('valid_until').value || null,
+        line_items: lineItems,
+      };
+      if (statusOverride) payload.status = statusOverride;
+
+      try {
+        const res = await fetch(`/api/proposals/${proposalId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Could not save changes', 'error');
+          saveBtn.disabled = false;
+          publishBtn.disabled = false;
+          activeBtn.textContent = origText;
+          return;
+        }
+        const doneMsg = statusOverride === 'published'
+          ? 'Proposal published and ready to share'
+          : 'All changes saved';
+        redirectHomeWithToast(doneMsg, 'success');
+      } catch {
+        showToast('Network error — please try again', 'error');
+        saveBtn.disabled = false;
+        publishBtn.disabled = false;
+        activeBtn.textContent = origText;
+      }
+    }
+
+    document.getElementById('addItemBtn').addEventListener('click', () => {
+      lineItems.push({ label: 'New deliverable', description: '', qty: 1, unit_price: 500 });
+      renderItems();
+      showToast('Deliverable added', 'info');
+    });
+    document.getElementById('currency').addEventListener('change', recalcTotals);
+    document.getElementById('tax_rate').addEventListener('input', recalcTotals);
+    document.getElementById('saveDraftBtn').addEventListener('click', () => save());
+    document.getElementById('publishBtn').addEventListener('click', () => save('published'));
+    document.getElementById('copyLinkBtn').addEventListener('click', () => {
+      if (!currentProposal) return;
+      navigator.clipboard
+        .writeText(`${window.location.origin}/p/${currentProposal.slug}`)
+        .then(() => showToast('Client link copied to clipboard'))
+        .catch(() => showToast('Could not copy link', 'error'));
+    });
+    document.getElementById('deleteBtn').addEventListener('click', async () => {
+      if (!confirm('Delete this proposal permanently?')) return;
+      const delBtn = document.getElementById('deleteBtn');
+      delBtn.disabled = true;
+      delBtn.textContent = 'Deleting…';
+      try {
+        const res = await fetch(`/api/proposals/${proposalId}`, { method: 'DELETE' });
+        if (res.ok) {
+          redirectHomeWithToast('Proposal deleted', 'success');
+        } else {
+          showToast('Could not delete proposal', 'error');
+          delBtn.disabled = false;
+          delBtn.textContent = 'Delete proposal';
+        }
+      } catch {
+        showToast('Network error — please try again', 'error');
+        delBtn.disabled = false;
+        delBtn.textContent = 'Delete proposal';
+      }
+    });
+
+    (async function init() {
+      const res = await fetch(`/api/proposals/${proposalId}`);
+      if (!res.ok) {
+        document.querySelector('main').innerHTML =
+          `<div class="rounded-xl border border-[#e7e4dd] bg-white p-12 text-center"><h2 class="font-medium text-[#1a1918]">Proposal not found</h2><a href="/" class="mt-3 inline-block text-xs font-medium text-[#1f4d3a] hover:underline">&larr; Back to proposals</a></div>`;
+        return;
+      }
+      hydrate(await res.json());
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proposal — SignOff</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="min-h-screen bg-[#f4f2ec] py-10 px-4 sm:px-6">
+  <div id="app" class="mx-auto max-w-[740px]">
+    <div class="rounded-xl border border-[#e7e4dd] bg-white p-16 text-center text-sm text-[#8a857c]">
+      Loading proposal…
+    </div>
+  </div>
+
+  <!-- Decision Modal -->
+  <div id="actionModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-[#1a1918]/40 p-4 backdrop-blur-[2px]">
+    <form id="decisionForm" class="w-full max-w-md rounded-xl border border-[#e7e4dd] bg-white p-6 shadow-xl">
+      <h3 id="modalTitle" class="text-base font-semibold text-[#1a1918]">Approve proposal</h3>
+      <p id="modalSubtitle" class="mt-1 text-xs text-[#6b6860]"></p>
+
+      <div class="mt-5 space-y-3.5">
+        <div>
+          <label class="text-xs font-medium text-[#1a1918]">Full name</label>
+          <input id="respName" required placeholder="e.g. Maya Patel" class="field mt-1" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#1a1918]">Email</label>
+          <input id="respEmail" type="email" placeholder="maya@company.com" class="field mt-1" />
+        </div>
+        <div>
+          <label id="noteLabel" class="text-xs font-medium text-[#1a1918]">Note (optional)</label>
+          <textarea id="respNote" rows="3" placeholder="Any notes or questions…" class="field mt-1"></textarea>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" id="cancelModalBtn" class="btn-secondary">Cancel</button>
+        <button id="submitDecisionBtn" type="submit" class="btn-primary">Confirm</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toastContainer" class="toast-container no-print"></div>
+
+  <script>
+    const slug = window.location.pathname.split('/').pop();
+    const isPreview = new URLSearchParams(window.location.search).get('preview') === '1';
+    let currentAction = 'approve';
+    let proposalData = null;
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast toast-${type}`;
+      el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 200);
+      }, 3200);
+    }
+
+    function money(amount) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 2,
+      }).format(Number(amount) || 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function openModal(action) {
+      currentAction = action;
+      const isApprove = action === 'approve';
+      document.getElementById('modalTitle').textContent = isApprove ? 'Approve this proposal' : 'Request changes';
+      document.getElementById('modalSubtitle').textContent = isApprove
+        ? 'Your sign-off is timestamped and shared immediately with the team.'
+        : 'Share what you’d like adjusted before giving final approval.';
+      document.getElementById('noteLabel').textContent = isApprove ? 'Note (optional)' : 'Requested changes';
+      document.getElementById('respNote').required = !isApprove;
+
+      const btn = document.getElementById('submitDecisionBtn');
+      btn.textContent = isApprove ? 'Confirm approval' : 'Send note';
+      btn.style.backgroundColor = isApprove ? '#1f4d3a' : '#92400e';
+
+      document.getElementById('respName').value = proposalData?.client_name || '';
+      document.getElementById('respEmail').value = proposalData?.client_email || '';
+      const modal = document.getElementById('actionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('actionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderProposal(p) {
+      proposalData = p;
+      document.title = `${p.title} — ${p.company_name || 'SignOff'}`;
+
+      const timelineLines = String(p.timeline || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      const statusBanner =
+        p.status === 'approved'
+          ? `<div class="mb-5 flex items-center justify-between rounded-xl border border-[#b8d8c8] bg-[#eef4f1] px-5 py-3.5 text-sm text-[#164e36]">
+               <div>
+                 <span class="font-semibold">Approved</span>
+                 <span class="ml-1.5 text-xs text-[#2d624a]">by ${escapeHtml(p.approved_by || p.client_name)}${p.approved_at ? ' &middot; ' + new Date(p.approved_at).toLocaleDateString() : ''}</span>
+               </div>
+               <span class="text-xs font-medium text-[#164e36]">&#10003; Signed off</span>
+             </div>`
+          : p.status === 'changes_requested'
+          ? `<div class="mb-5 rounded-xl border border-[#ebd3a7] bg-[#fdf8ef] px-5 py-3.5 text-sm text-[#92400e]">
+               <div class="font-semibold">Changes requested</div>
+               <div class="mt-0.5 text-xs">${escapeHtml(p.client_note || 'Waiting on an updated version.')}</div>
+             </div>`
+          : '';
+
+      document.getElementById('app').innerHTML = `
+        ${isPreview ? `<div class="no-print mb-4 flex items-center justify-between rounded-lg bg-[#1a1918] px-4 py-2 text-xs text-white"><span>Preview mode</span><a href="/proposals/${p.id}" class="underline">Back to editor</a></div>` : ''}
+        ${statusBanner}
+
+        <article class="print-sheet rounded-xl border border-[#e7e4dd] bg-white px-7 py-10 sm:px-14 sm:py-14">
+          <!-- Editorial Letterhead -->
+          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#e7e4dd] pb-6 text-xs text-[#6b6860]">
+            <span class="font-semibold uppercase tracking-[0.14em] text-[#1a1918]">${escapeHtml(p.company_name || 'SignOff Studio')}</span>
+            <span>${p.valid_until ? `Valid until ${escapeHtml(p.valid_until)}` : 'Client proposal'}</span>
+          </div>
+
+          <header class="py-8 border-b border-[#ece9e2]">
+            <h1 class="font-serif-display text-4xl sm:text-5xl leading-[1.08] tracking-tight text-[#1a1918]">
+              ${escapeHtml(p.title)}
+            </h1>
+            <div class="mt-5 flex flex-wrap gap-x-8 gap-y-1 text-sm text-[#5c5850]">
+              <div><span class="text-[#8a857c]">Prepared for</span> <span class="ml-1 font-medium text-[#1a1918]">${escapeHtml(p.client_name)}</span></div>
+              ${p.client_email ? `<div><span class="text-[#8a857c]">Contact</span> <span class="ml-1 text-[#1a1918]">${escapeHtml(p.client_email)}</span></div>` : ''}
+            </div>
+          </header>
+
+          <div class="space-y-9 pt-8">
+            ${p.summary ? `
+              <section>
+                <h2 class="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a857c]">Overview</h2>
+                <p class="mt-2.5 whitespace-pre-line text-[15px] leading-relaxed text-[#33312e]">${escapeHtml(p.summary)}</p>
+              </section>` : ''}
+
+            <section>
+              <h2 class="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a857c]">Scope &amp; Investment</h2>
+              <table class="mt-3 w-full border-collapse text-sm">
+                <thead>
+                  <tr class="border-b border-[#1a1918] text-[11px] font-medium uppercase tracking-wider text-[#6b6860]">
+                    <th class="py-2.5 text-left">Deliverable</th>
+                    <th class="py-2.5 text-center w-16">Qty</th>
+                    <th class="py-2.5 text-right w-24">Rate</th>
+                    <th class="py-2.5 text-right w-28">Amount</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#ece9e2]">
+                  ${(p.line_items || [])
+                    .map(
+                      (li) => `
+                      <tr>
+                        <td class="py-4 pr-4 align-top">
+                          <div class="font-medium text-[#1a1918]">${escapeHtml(li.label)}</div>
+                          ${li.description ? `<div class="mt-0.5 text-xs leading-relaxed text-[#6b6860]">${escapeHtml(li.description)}</div>` : ''}
+                        </td>
+                        <td class="num py-4 text-center align-top text-[#5c5850]">${li.qty}</td>
+                        <td class="num py-4 text-right align-top text-[#5c5850]">${money(li.unit_price, p.currency)}</td>
+                        <td class="num py-4 text-right align-top font-medium text-[#1a1918]">${money(li.line_total, p.currency)}</td>
+                      </tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+
+              <div class="mt-5 flex justify-end">
+                <div class="w-full max-w-[260px] space-y-2 text-sm">
+                  <div class="flex justify-between text-[#6b6860]">
+                    <span>Subtotal</span>
+                    <span class="num">${money(p.subtotal, p.currency)}</span>
+                  </div>
+                  ${Number(p.tax_rate) > 0 ? `
+                    <div class="flex justify-between text-[#6b6860]">
+                      <span>Tax (${p.tax_rate}%)</span>
+                      <span class="num">${money(p.tax_amount, p.currency)}</span>
+                    </div>` : ''}
+                  <div class="flex justify-between border-t border-[#1a1918] pt-2.5 text-base font-semibold text-[#1a1918]">
+                    <span>Total</span>
+                    <span class="num">${money(p.total, p.currency)}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            ${timelineLines.length ? `
+              <section>
+                <h2 class="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a857c]">Timeline</h2>
+                <ol class="mt-3 divide-y divide-[#ece9e2] border-y border-[#ece9e2]">
+                  ${timelineLines
+                    .map(
+                      (line, idx) => `
+                      <li class="flex items-baseline gap-4 py-3 text-sm text-[#33312e]">
+                        <span class="num w-6 shrink-0 text-xs font-medium text-[#8a857c]">0${idx + 1}</span>
+                        <span>${escapeHtml(line)}</span>
+                      </li>`
+                    )
+                    .join('')}
+                </ol>
+              </section>` : ''}
+
+            ${p.notes ? `
+              <section class="rounded-lg bg-[#faf9f6] p-5 border border-[#ece9e2]">
+                <h2 class="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a857c]">Terms &amp; Payment</h2>
+                <p class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#5c5850]">${escapeHtml(p.notes)}</p>
+              </section>` : ''}
+
+            <section class="no-print flex flex-col gap-3 border-t border-[#e7e4dd] pt-7 sm:flex-row sm:items-center sm:justify-between">
+              <button onclick="showToast('Opening print dialog', 'info'); window.print();" class="btn-ghost !px-0 text-xs">Print or save as PDF</button>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="openModal('request_changes')" class="btn-secondary">Request changes</button>
+                <button onclick="openModal('approve')" class="btn-primary !px-5">Approve proposal</button>
+              </div>
+            </section>
+          </div>
+        </article>
+
+        <footer class="no-print mt-6 text-center text-[11px] text-[#8a857c]">
+          Sent with <a href="/" class="underline hover:text-[#1a1918]">SignOff</a>
+        </footer>
+      `;
+    }
+
+    document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+    document.getElementById('decisionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitDecisionBtn');
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = currentAction === 'approve' ? 'Approving…' : 'Sending…';
+      try {
+        const res = await fetch(`/api/public/${slug}/respond`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: currentAction,
+            name: document.getElementById('respName').value,
+            email: document.getElementById('respEmail').value,
+            note: document.getElementById('respNote').value,
+          }),
+        });
+        if (res.ok) {
+          const msg =
+            currentAction === 'approve'
+              ? 'Proposal approved — thank you!'
+              : 'Feedback sent to the team';
+          try {
+            sessionStorage.setItem('signoff_toast', JSON.stringify({ msg, type: 'success' }));
+          } catch {}
+          window.location.href = '/';
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Could not submit response', 'error');
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      } catch {
+        showToast('Network error — please try again', 'error');
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+
+    (async function init() {
+      const res = await fetch(`/api/public/${slug}${isPreview ? '?preview=1' : ''}`);
+      if (!res.ok) {
+        document.getElementById('app').innerHTML =
+          `<div class="rounded-xl border border-[#e7e4dd] bg-white p-14 text-center"><h2 class="text-base font-semibold text-[#1a1918]">Proposal not found</h2><p class="mt-1 text-xs text-[#8a857c]">This link may have been removed or updated.</p></div>`;
+        return;
+      }
+      renderProposal(await res.json());
+    })();
+  </script>
+</body>
+</html>
