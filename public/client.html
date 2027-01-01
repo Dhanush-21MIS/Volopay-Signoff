@@ -243,7 +243,7 @@
         </article>
 
         <footer class="no-print mt-6 text-center text-[11px] text-[#8a857c]">
-          Sent with <a href="/" class="underline hover:text-[#1a1918]">SignOff</a>
+          Sent with <span class="font-medium text-[#5c5850]">SignOff</span>
         </footer>
       `;
     }
@@ -267,14 +267,15 @@
           }),
         });
         if (res.ok) {
-          const msg =
+          const updated = await res.json();
+          closeModal();
+          renderProposal(updated);
+          showToast(
             currentAction === 'approve'
               ? 'Proposal approved — thank you!'
-              : 'Feedback sent to the team';
-          try {
-            sessionStorage.setItem('signoff_toast', JSON.stringify({ msg, type: 'success' }));
-          } catch {}
-          window.location.href = '/';
+              : 'Changes requested — your note has been sent'
+          );
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           const err = await res.json().catch(() => ({}));
           showToast(err.error || 'Could not submit response', 'error');
